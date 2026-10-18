@@ -26,12 +26,12 @@ class Hooks implements \MediaWiki\Hook\BeforePageDisplayHook {
 	 * @param \OutputPage $out
 	 * @param \Skin $skin
 	 */
-	public function onBeforePageDisplay( $out, $skin ) : void {
+	public function onBeforePageDisplay( $out, $skin ): void {
 		// Load relevant styles on wiki pages that use mw-ui-button.
 		// Since 1.26, this no longer loads unconditionally. Special pages
 		// and extensions should load this via addModuleStyles() instead.
-		if ( strpos( $out->getHTML(), 'mw-redirect-extiw') !== false ) {
-			$out->addModules('ext.confirmUntranslatedLinks');
+		if ( strpos( $out->getHTML(), 'mw-redirect-extiw' ) !== false ) {
+			$out->addModules( 'ext.confirmUntranslatedLinks' );
 		}
 	}
 }
