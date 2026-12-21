@@ -4,6 +4,8 @@
 		dialog: null,
 		windowManager: null,
 		loading: false,
+		// The link to open once the dialog has loaded, or failed to
+		waitingLink: null,
 		// Milliseconds to wait for the dialog before opening the link without it
 		loadTimeout: 10000,
 
@@ -148,6 +150,65 @@
 			} );
 		},
 
+		/**
+		 * Load the dialog for the link that was clicked last, and stay out of the way if the
+		 * reader has gone elsewhere by the time it has loaded or failed.
+		 */
+		openWhenLoaded: function () {
+			// A mailto: link or a download also counts as leaving. The reader is still here
+			// then, and has to click the untranslated link again.
+			const forgetLink = function () {
+				mw.ConfirmUntranslatedLinks.waitingLink = null;
+			};
+
+			// Only during the wait: a beforeunload listener can keep the page out of the
+			// browser's cache for the Back button. iOS has no beforeunload, only pagehide.
+			window.addEventListener( 'beforeunload', forgetLink );
+			window.addEventListener( 'pagehide', forgetLink );
+
+			const takeLink = function () {
+				const link = mw.ConfirmUntranslatedLinks.waitingLink;
+				window.removeEventListener( 'beforeunload', forgetLink );
+				window.removeEventListener( 'pagehide', forgetLink );
+				forgetLink();
+				return link;
+			};
+			this.loadDialog().then( function () {
+				const link = takeLink();
+				if ( link ) {
+					mw.ConfirmUntranslatedLinks.openLink( link );
+				}
+			}, function ( error ) {
+				mw.ConfirmUntranslatedLinks.openWithoutDialog( takeLink(), error );
+			} );
+		},
+
+		/**
+		 * @param {HTMLAnchorElement} link
+		 */
+		openLink: function ( link ) {
+			try {
+				this.openWindow( link.href, link.target );
+			} catch ( error ) {
+				this.openWithoutDialog( link, error );
+			}
+		},
+
+		/**
+		 * Give up on the dialog, and leave later clicks to the browser: MediaWiki does not
+		 * request a failed module again.
+		 *
+		 * @param {HTMLAnchorElement|null} link Null when the reader has gone elsewhere
+		 * @param {Error} error
+		 */
+		openWithoutDialog: function ( link, error ) {
+			mw.log.warn( 'ConfirmUntranslatedLinks: the dialog is not available.', error );
+			this.removeClickListener();
+			if ( link ) {
+				this.navigate( link.href, link.target );
+			}
+		},
+
 		openWindow: function ( targetUrl, targetWindow ) {
 			if ( mw.ConfirmUntranslatedLinks.dialog.shouldShow() ) {
 				this.windowManager.openWindow( this.dialog, {
@@ -183,7 +244,7 @@
 		},
 
 		/**
-		 * Find the untranslated link that a click would follow in the ordinary way.
+		 * Find the link that a click would follow in the ordinary way.
 		 *
 		 * @param {MouseEvent} event
 		 * @return {HTMLAnchorElement|null} Null when the click should be left to the browser
@@ -201,9 +262,9 @@
 			// The target may be anything inside the link, even a text node, which has no closest()
 			const target = event.target,
 				element = target instanceof Element ? target : target.parentElement,
-				link = element && element.closest( 'a.mw-redirect-extiw[href]' );
+				link = element && element.closest( 'a[href]' );
 
-			// A download link saves a file instead of going to the untranslated article
+			// A download link saves a file instead of going to a page
 			return link && !link.hasAttribute( 'download' ) ? link : null;
 		},
 
@@ -212,22 +273,24 @@
 			if ( !link ) {
 				return;
 			}
+			if ( !link.classList.contains( 'mw-redirect-extiw' ) ) {
+				// The reader chose another link. On iOS nothing else tells so before pagehide.
+				mw.ConfirmUntranslatedLinks.waitingLink = null;
+				return;
+			}
 
 			event.preventDefault();
 			if ( mw.ConfirmUntranslatedLinks.dialog ) {
-				mw.ConfirmUntranslatedLinks.openWindow( link.href, link.target );
-			} else if ( !mw.ConfirmUntranslatedLinks.loading ) {
-				// The second click of a double-click must not register a second dialog:
-				// the first would then stay on screen, and Cancel would not close it
+				mw.ConfirmUntranslatedLinks.openLink( link );
+				return;
+			}
+
+			mw.ConfirmUntranslatedLinks.waitingLink = link;
+			// The second click of a double-click must not register a second dialog: the first
+			// would then stay on screen, and Cancel would not close it
+			if ( !mw.ConfirmUntranslatedLinks.loading ) {
 				mw.ConfirmUntranslatedLinks.loading = true;
-				mw.ConfirmUntranslatedLinks.loadDialog().then( function () {
-					mw.ConfirmUntranslatedLinks.openWindow( link.href, link.target );
-				} ).catch( function ( error ) {
-					mw.log.warn( 'ConfirmUntranslatedLinks: opening the link without its dialog.', error );
-					// MediaWiki does not request a failed module again, so stop holding clicks back
-					mw.ConfirmUntranslatedLinks.removeClickListener();
-					mw.ConfirmUntranslatedLinks.navigate( link.href, link.target );
-				} );
+				mw.ConfirmUntranslatedLinks.openWhenLoaded();
 			}
 		}
 	};
