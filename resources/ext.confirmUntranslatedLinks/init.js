@@ -3,6 +3,7 @@
 	mw.ConfirmUntranslatedLinks = {
 		dialog: null,
 		windowManager: null,
+		loading: false,
 
 		initialize: function () {
 			return mw.loader.using( [ 'oojs-ui-windows', 'mediawiki.cookie' ] ).then( function () {
@@ -87,7 +88,10 @@
 					if ( action === 'accept' ) {
 						this.saveCookie();
 						// Redirect to the URL this started with
-						window.location.href = this.constructor.static.targetUrl;
+						mw.ConfirmUntranslatedLinks.navigate(
+							this.constructor.static.targetUrl,
+							this.constructor.static.targetWindow
+						);
 					} else {
 						// Do nothing, the default link behavior was already prevented
 					}
@@ -103,6 +107,7 @@
 					return OO.ui.ConfirmUntranslatedDialog.parent.prototype.getSetupProcess.call( this, data )
 						.next( function () {
 							OO.ui.ConfirmUntranslatedDialog.static.targetUrl = data.targetUrl;
+							OO.ui.ConfirmUntranslatedDialog.static.targetWindow = data.targetWindow;
 						}, this );
 				};
 
@@ -124,13 +129,29 @@
 			this.windowManager.addWindows( [ this.dialog ] );
 		},
 
-		openWindow: function ( targetUrl ) {
+		openWindow: function ( targetUrl, targetWindow ) {
 			if ( mw.ConfirmUntranslatedLinks.dialog.shouldShow() ) {
 				this.windowManager.openWindow( this.dialog, {
-					targetUrl: targetUrl
+					targetUrl: targetUrl,
+					targetWindow: targetWindow
 				} );
 			} else {
 				this.removeClickListener();
+				this.navigate( targetUrl, targetWindow );
+			}
+		},
+
+		/**
+		 * Go where the link would have gone, had its click not been held back.
+		 *
+		 * @param {string} targetUrl
+		 * @param {string} [targetWindow] The link's `target` attribute
+		 */
+		navigate: function ( targetUrl, targetWindow ) {
+			if ( targetWindow ) {
+				// Browsers give a target="_blank" link no opener, but window.open() does
+				window.open( targetUrl, targetWindow, targetWindow === '_blank' ? 'noopener' : '' );
+			} else {
 				window.location.href = targetUrl;
 			}
 		},
@@ -139,17 +160,50 @@
 			document.removeEventListener( 'click', mw.ConfirmUntranslatedLinks.onClick );
 		},
 
+		/**
+		 * Find the untranslated link that a click would follow in the ordinary way.
+		 *
+		 * @param {MouseEvent} event
+		 * @return {HTMLAnchorElement|null} Null when the click should be left to the browser
+		 */
+		getClickedLink: function ( event ) {
+			// Another handler already cancelled the click, or the reader asked for a new tab,
+			// a new window or a download. Enter on a focused link is a click with button 0.
+			if (
+				event.defaultPrevented || event.button !== 0 ||
+				event.ctrlKey || event.shiftKey || event.altKey || event.metaKey
+			) {
+				return null;
+			}
+
+			// The target may be anything inside the link, even a text node, which has no closest()
+			const target = event.target,
+				element = target instanceof Element ? target : target.parentElement,
+				link = element && element.closest( 'a.mw-redirect-extiw[href]' );
+
+			// A download link saves a file instead of going to the untranslated article
+			return link && !link.hasAttribute( 'download' ) ? link : null;
+		},
+
 		onClick: function ( event ) {
-			if ( event.target.matches( '.mw-redirect-extiw' ) ) {
-				event.preventDefault();
-				if ( !mw.ConfirmUntranslatedLinks.dialog ) {
-					mw.ConfirmUntranslatedLinks.initialize().then( function () {
-						mw.ConfirmUntranslatedLinks.registerWindow();
-						mw.ConfirmUntranslatedLinks.openWindow( event.target.href );
-					} );
-				} else {
-					mw.ConfirmUntranslatedLinks.openWindow( event.target.href );
-				}
+			const link = mw.ConfirmUntranslatedLinks.getClickedLink( event );
+			if ( !link ) {
+				return;
+			}
+
+			event.preventDefault();
+			if ( mw.ConfirmUntranslatedLinks.dialog ) {
+				mw.ConfirmUntranslatedLinks.openWindow( link.href, link.target );
+			} else if ( !mw.ConfirmUntranslatedLinks.loading ) {
+				// The second click of a double-click must not register a second dialog:
+				// the first would then stay on screen, and Cancel would not close it
+				mw.ConfirmUntranslatedLinks.loading = true;
+				mw.ConfirmUntranslatedLinks.initialize().then( function () {
+					mw.ConfirmUntranslatedLinks.registerWindow();
+					mw.ConfirmUntranslatedLinks.openWindow( link.href, link.target );
+				} ).always( function () {
+					mw.ConfirmUntranslatedLinks.loading = false;
+				} );
 			}
 		}
 	};
