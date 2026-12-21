@@ -4,5 +4,8 @@
 			"Your Name"
 		]
 	},
-	"boilerplate-desc": "{{desc|name=Boilerplate|url=https://www.mediawiki.org/wiki/Extension:Boilerplate}}"
+	"confirmuntranslatedlinks-desc": "{{desc|name=ConfirmUntranslatedLinks|url=https://github.com/kolzchut/mediawiki-extensions-ConfirmUntranslatedLinks}}",
+	"confirmuntranslatedlinks-confirm-checkbox": "Label of the checkbox in the confirmation dialog shown when the reader clicks a link to a page that has not been translated into this wiki's language yet (such a link is an interwiki redirect to the page in another language; on Kol-Zchut, the Hebrew original). If the reader ticks it and continues, a cookie stops the dialog from being shown again.\n\nSee also:\n* {{msg-mw|confirmuntranslatedlinks-confirm-title}}\n* {{msg-mw|confirmuntranslatedlinks-confirm-text}}",
+	"confirmuntranslatedlinks-confirm-title": "Title of the confirmation dialog shown when the reader clicks a link to a page that has not been translated into this wiki's language yet. Such a link is an interwiki redirect to the page in another language; on Kol-Zchut, the Hebrew original.\n\nSee also:\n* {{msg-mw|confirmuntranslatedlinks-confirm-text}}\n* {{msg-mw|confirmuntranslatedlinks-confirm-checkbox}}",
+	"confirmuntranslatedlinks-confirm-text": "Question in the body of the confirmation dialog shown when the reader clicks a link to a page that has not been translated into this wiki's language yet. Asks whether to go on to that page (on Kol-Zchut, the Hebrew original); accepting the dialog follows the link, and cancelling it stays on the current page.\n\nSee also:\n* {{msg-mw|confirmuntranslatedlinks-confirm-title}}\n* {{msg-mw|confirmuntranslatedlinks-confirm-checkbox}}"
 }
