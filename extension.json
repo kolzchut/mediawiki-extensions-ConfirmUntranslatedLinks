@@ -5,7 +5,7 @@
 		"Dror S. [FFS] ([https://www.kolzchut.org.il Kol-Zchut])"
 	],
 	"url": "https://github.com/kolzchut/mediawiki-extensions-ConfirmUntranslatedLinks",
-	"descriptionmsg": "ConfirmUntranslatedLinks-desc",
+	"descriptionmsg": "confirmuntranslatedlinks-desc",
 	"license-name": "GPL-2.0-or-later",
 	"type": "other",
 	"requires": {

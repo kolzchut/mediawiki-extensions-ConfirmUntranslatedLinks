@@ -1,13 +1,11 @@
 {
 	"@metadata": {
 		"authors": [
-			"Your Name"
+			"Dror S. [FFS]"
 		]
 	},
 	"confirmuntranslatedlinks-desc": "Shows a confirmation dialog when the user clicks an untranslated link",
-	"confirmuntranslatedlinks-confirm-checkbox": "אל תציגו שוב",
-	"confirmuntranslatedlinks-confirm-title": "הקישור שלחצתם עליו עדיין לא תורגם",
-	"confirmuntranslatedlinks-confirm-text": "האם תרצו להמשיך לערך בעברית?"
-
-
+	"confirmuntranslatedlinks-confirm-checkbox": "Do not show this again",
+	"confirmuntranslatedlinks-confirm-title": "The link you clicked has not been translated yet",
+	"confirmuntranslatedlinks-confirm-text": "Do you want to continue to the Hebrew article?"
 }
