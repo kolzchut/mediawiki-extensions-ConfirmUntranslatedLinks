@@ -19,7 +19,14 @@
 
 namespace MediaWiki\Extension\ConfirmUntranslatedLinks;
 
-class Hooks implements \MediaWiki\Hook\BeforePageDisplayHook {
+use MediaWiki\Output\Hook\AfterFinalPageOutputHook;
+use MediaWiki\Output\Hook\BeforePageDisplayHook;
+use MediaWiki\ResourceLoader\ResourceLoader;
+
+class Hooks implements AfterFinalPageOutputHook, BeforePageDisplayHook {
+
+	private const MODULE = 'ext.confirmUntranslatedLinks';
+	private const LINK_CLASS = 'mw-redirect-extiw';
 
 	/**
 	 * @see https://www.mediawiki.org/wiki/Manual:Hooks/BeforePageDisplay
@@ -27,11 +34,35 @@ class Hooks implements \MediaWiki\Hook\BeforePageDisplayHook {
 	 * @param \Skin $skin
 	 */
 	public function onBeforePageDisplay( $out, $skin ): void {
-		// Load relevant styles on wiki pages that use mw-ui-button.
-		// Since 1.26, this no longer loads unconditionally. Special pages
-		// and extensions should load this via addModuleStyles() instead.
-		if ( strpos( $out->getHTML(), 'mw-redirect-extiw' ) !== false ) {
-			$out->addModules( 'ext.confirmUntranslatedLinks' );
+		if ( str_contains( $out->getHTML(), self::LINK_CLASS ) ) {
+			$out->addModules( self::MODULE );
 		}
+	}
+
+	/**
+	 * Load the module for a link that only the skin prints, such as one in the footer.
+	 *
+	 * The skin prints its HTML after BeforePageDisplay, and by now the page's list of modules
+	 * is in the HTML too, so ask for the module from an inline script.
+	 *
+	 * @see https://www.mediawiki.org/wiki/Manual:Hooks/AfterFinalPageOutput
+	 * @param \MediaWiki\Output\OutputPage $output
+	 */
+	public function onAfterFinalPageOutput( $output ): void {
+		if ( in_array( self::MODULE, $output->getModules(), true ) ) {
+			return;
+		}
+
+		$html = (string)ob_get_contents();
+		$bodyEnd = strrpos( $html, '</body>' );
+		if ( $bodyEnd === false || !str_contains( $html, self::LINK_CLASS ) ) {
+			return;
+		}
+
+		$script = ResourceLoader::makeInlineScript(
+			'mw.loader.load("' . self::MODULE . '");'
+		);
+		ob_clean();
+		echo substr_replace( $html, $script . "\n", $bodyEnd, 0 );
 	}
 }

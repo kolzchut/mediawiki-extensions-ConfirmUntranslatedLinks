@@ -4,6 +4,8 @@
 		dialog: null,
 		windowManager: null,
 		loading: false,
+		// Milliseconds to wait for the dialog before opening the link without it
+		loadTimeout: 10000,
 
 		initialize: function () {
 			return mw.loader.using( [ 'oojs-ui-windows', 'mediawiki.cookie' ] ).then( function () {
@@ -129,6 +131,23 @@
 			this.windowManager.addWindows( [ this.dialog ] );
 		},
 
+		/**
+		 * Load the dialog, for a limited time: a stalled request, or an answer that is not
+		 * the module, never fails, and the click it holds back would lead nowhere.
+		 *
+		 * @return {Promise}
+		 */
+		loadDialog: function () {
+			return new Promise( function ( resolve, reject ) {
+				setTimeout( function () {
+					reject( new Error( 'Timed out' ) );
+				}, mw.ConfirmUntranslatedLinks.loadTimeout );
+				mw.ConfirmUntranslatedLinks.initialize().then( function () {
+					mw.ConfirmUntranslatedLinks.registerWindow();
+				} ).then( resolve, reject );
+			} );
+		},
+
 		openWindow: function ( targetUrl, targetWindow ) {
 			if ( mw.ConfirmUntranslatedLinks.dialog.shouldShow() ) {
 				this.windowManager.openWindow( this.dialog, {
@@ -148,11 +167,14 @@
 		 * @param {string} [targetWindow] The link's `target` attribute
 		 */
 		navigate: function ( targetUrl, targetWindow ) {
-			if ( targetWindow ) {
-				// Browsers give a target="_blank" link no opener, but window.open() does
-				window.open( targetUrl, targetWindow, targetWindow === '_blank' ? 'noopener' : '' );
-			} else {
+			// Not 'noopener': with it, window.open() does not tell whether it was blocked
+			const opened = targetWindow && window.open( targetUrl, targetWindow );
+			if ( !opened ) {
+				// No target, or the popup blocker refused, as it may long after the click
 				window.location.href = targetUrl;
+			} else if ( targetWindow === '_blank' ) {
+				// Browsers give a target="_blank" link no opener, but window.open() does
+				opened.opener = null;
 			}
 		},
 
@@ -198,11 +220,13 @@
 				// The second click of a double-click must not register a second dialog:
 				// the first would then stay on screen, and Cancel would not close it
 				mw.ConfirmUntranslatedLinks.loading = true;
-				mw.ConfirmUntranslatedLinks.initialize().then( function () {
-					mw.ConfirmUntranslatedLinks.registerWindow();
+				mw.ConfirmUntranslatedLinks.loadDialog().then( function () {
 					mw.ConfirmUntranslatedLinks.openWindow( link.href, link.target );
-				} ).always( function () {
-					mw.ConfirmUntranslatedLinks.loading = false;
+				} ).catch( function ( error ) {
+					mw.log.warn( 'ConfirmUntranslatedLinks: opening the link without its dialog.', error );
+					// MediaWiki does not request a failed module again, so stop holding clicks back
+					mw.ConfirmUntranslatedLinks.removeClickListener();
+					mw.ConfirmUntranslatedLinks.navigate( link.href, link.target );
 				} );
 			}
 		}

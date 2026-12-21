@@ -23,6 +23,7 @@
 		}
 	},
 	"Hooks": {
+		"AfterFinalPageOutput": "ConfirmUntranslatedLinksHooks",
 		"BeforePageDisplay": "ConfirmUntranslatedLinksHooks"
 	},
 	"MessagesDirs": {
